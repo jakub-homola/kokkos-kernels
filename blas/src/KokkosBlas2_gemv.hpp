@@ -121,9 +121,13 @@ void gemv(const ExecutionSpace& space, const char trans[], typename AViewType::c
 #endif
 #ifdef KOKKOSKERNELS_ENABLE_TPL_MKL
 #ifdef KOKKOS_ENABLE_SYCL
-  // oneMKL supports both row-major and column-major of A
-  // but only supports oneapi::mkl::transpose::nontrans op
-  useFallback = useFallback || !std::is_same_v<typename AViewType::memory_space, Kokkos::SYCLDeviceUSMSpace>;
+  // The oneMKL wrapper (Kokkos::SYCL execution space) supports both row-major
+  // and column-major A, with A in device or shared USM. Other execution spaces
+  // (e.g. host ones, served by the host BLAS TPL) are not affected by this.
+  if constexpr (std::is_same_v<ExecutionSpace, Kokkos::SYCL>) {
+    useFallback = useFallback || !(std::is_same_v<typename AViewType::memory_space, Kokkos::SYCLDeviceUSMSpace> ||
+                                   std::is_same_v<typename AViewType::memory_space, Kokkos::SYCLSharedUSMSpace>);
+  }
 #endif
 #endif
 

@@ -59,6 +59,42 @@ KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_CUBLAS(Kokkos::complex<double>, Kokkos::LayoutRi
 KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_CUBLAS(Kokkos::complex<float>, Kokkos::LayoutRight, Kokkos::LayoutRight)
 
 #endif
+
+// rocBLAS
+#ifdef KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
+
+#define KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ROCBLAS(SCALAR, LAYOUT)                                                 \
+  template <>                                                                                                   \
+  struct trsm_tpl_spec_avail<                                                                                   \
+      Kokkos::HIP, Kokkos::View<const SCALAR**, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, \
+      Kokkos::View<SCALAR**, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> > > {                 \
+    enum : bool { value = true };                                                                               \
+  };
+
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ROCBLAS(double, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ROCBLAS(float, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ROCBLAS(Kokkos::complex<double>, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ROCBLAS(Kokkos::complex<float>, Kokkos::LayoutLeft)
+
+#endif  // KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
+
+// oneMKL
+#if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
+
+#define KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ONEMKL(SCALAR, LAYOUT)                                                    \
+  template <>                                                                                                     \
+  struct trsm_tpl_spec_avail<                                                                                     \
+      Kokkos::SYCL, Kokkos::View<const SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, \
+      Kokkos::View<SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> > > {                  \
+    enum : bool { value = true };                                                                                 \
+  };
+
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ONEMKL(double, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ONEMKL(float, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutLeft)
+KOKKOSBLAS3_TRSM_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutLeft)
+
+#endif  // KOKKOSKERNELS_ENABLE_TPL_MKL && KOKKOS_ENABLE_SYCL
 }  // namespace Impl
 }  // namespace KokkosBlas
 

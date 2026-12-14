@@ -580,4 +580,109 @@ KOKKOSBLAS3_CTRSM_CUBLAS(Kokkos::LayoutRight, Kokkos::LayoutRight)
 }  // namespace KokkosBlas
 #endif  // KOKKOSKERNELS_ENABLE_TPL_CUBLAS
 
+// rocBLAS
+#ifdef KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
+#include <KokkosBlas_tpl_spec.hpp>
+
+namespace KokkosBlas {
+namespace Impl {
+
+// Only LayoutLeft is supported
+#define KOKKOSBLAS3_TRSM_ROCBLAS(SCALAR_TYPE, ROCBLAS_SCALAR_TYPE, ROCBLAS_FN)                                             \
+  template <bool ETI_SPEC_AVAIL>                                                                                          \
+  struct TRSM<                                                                                                            \
+      Kokkos::HIP,                                                                                                        \
+      Kokkos::View<const SCALAR_TYPE**, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,       \
+      Kokkos::View<SCALAR_TYPE**, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, true,       \
+      ETI_SPEC_AVAIL> {                                                                                                   \
+    using SCALAR = SCALAR_TYPE;                                                                                           \
+    using AViewType =                                                                                                     \
+        Kokkos::View<const SCALAR**, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;          \
+    using BViewType = Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >; \
+                                                                                                                          \
+    static void trsm(const Kokkos::HIP& space, const char side[], const char uplo[], const char trans[],                 \
+                     const char diag[], typename BViewType::const_value_type& alpha, const AViewType& A,                 \
+                     const BViewType& B) {                                                                               \
+      Kokkos::Profiling::pushRegion("KokkosBlas::trsm[TPL_ROCBLAS," #SCALAR_TYPE "]");                                    \
+      const int M = static_cast<int>(B.extent(0));                                                                        \
+      const int N = static_cast<int>(B.extent(1));                                                                        \
+                                                                                                                          \
+      const int AST = A.stride(1), LDA = (AST == 0) ? 1 : AST;                                                            \
+      const int BST = B.stride(1), LDB = (BST == 0) ? 1 : BST;                                                            \
+                                                                                                                          \
+      const rocblas_side side_       = side_mode_kk_to_rocblas(side);                                                     \
+      const rocblas_fill uplo_       = uplo_mode_kk_to_rocblas(uplo);                                                     \
+      const rocblas_operation trans_ = trans_mode_kk_to_rocblas(trans);                                                   \
+      const rocblas_diagonal diag_   = diag_mode_kk_to_rocblas(diag);                                                     \
+                                                                                                                          \
+      KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();                            \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));                                \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(ROCBLAS_FN(s.handle, side_, uplo_, trans_, diag_, M, N,                           \
+                                                   reinterpret_cast<const ROCBLAS_SCALAR_TYPE*>(&alpha),                  \
+                                                   reinterpret_cast<const ROCBLAS_SCALAR_TYPE*>(A.data()), LDA,           \
+                                                   reinterpret_cast<ROCBLAS_SCALAR_TYPE*>(B.data()), LDB));               \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));                                              \
+      Kokkos::Profiling::popRegion();                                                                                     \
+    }                                                                                                                     \
+  };
+
+KOKKOSBLAS3_TRSM_ROCBLAS(double, double, rocblas_dtrsm)
+KOKKOSBLAS3_TRSM_ROCBLAS(float, float, rocblas_strsm)
+KOKKOSBLAS3_TRSM_ROCBLAS(Kokkos::complex<double>, rocblas_double_complex, rocblas_ztrsm)
+KOKKOSBLAS3_TRSM_ROCBLAS(Kokkos::complex<float>, rocblas_float_complex, rocblas_ctrsm)
+
+}  // namespace Impl
+}  // namespace KokkosBlas
+#endif  // KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
+
+// oneMKL
+#if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
+#include <mkl.h>
+#include <oneapi/mkl/blas.hpp>
+#include <KokkosBlas_tpl_spec.hpp>
+
+namespace KokkosBlas {
+namespace Impl {
+
+// Only LayoutLeft is supported
+#define KOKKOSBLAS3_TRSM_ONEMKL(SCALAR)                                                                                \
+  template <bool ETI_SPEC_AVAIL>                                                                                       \
+  struct TRSM<Kokkos::SYCL,                                                                                            \
+              Kokkos::View<const SCALAR**, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, \
+              Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, true, \
+              ETI_SPEC_AVAIL> {                                                                                        \
+    using AViewType =                                                                                                  \
+        Kokkos::View<const SCALAR**, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;      \
+    using BViewType =                                                                                                  \
+        Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;            \
+    using onemkl_scalar = typename kokkos_to_std_type_map<SCALAR, KokkosKernels::ArithTraits<SCALAR>::is_complex>::type; \
+                                                                                                                       \
+    static void trsm(const Kokkos::SYCL& space, const char side[], const char uplo[], const char trans[],             \
+                     const char diag[], typename BViewType::const_value_type& alpha, const AViewType& A,              \
+                     const BViewType& B) {                                                                            \
+      Kokkos::Profiling::pushRegion("KokkosBlas::trsm[TPL_ONEMKL," #SCALAR "]");                                       \
+      const std::int64_t M = B.extent(0);                                                                              \
+      const std::int64_t N = B.extent(1);                                                                              \
+                                                                                                                       \
+      const std::int64_t AST = A.stride(1), LDA = (AST == 0) ? 1 : AST;                                                \
+      const std::int64_t BST = B.stride(1), LDB = (BST == 0) ? 1 : BST;                                                \
+                                                                                                                       \
+      oneapi::mkl::blas::column_major::trsm(space.sycl_queue(), side_mode_kk_to_onemkl(side),                         \
+                                            uplo_mode_kk_to_onemkl(uplo), mode_kk_to_onemkl(trans[0]),                 \
+                                            diag_mode_kk_to_onemkl(diag), M, N, kokkos_to_onemkl_scalar(alpha),        \
+                                            reinterpret_cast<const onemkl_scalar*>(A.data()), LDA,                     \
+                                            reinterpret_cast<onemkl_scalar*>(B.data()), LDB);                          \
+      Kokkos::Profiling::popRegion();                                                                                  \
+    }                                                                                                                  \
+  };
+
+KOKKOSBLAS3_TRSM_ONEMKL(double)
+KOKKOSBLAS3_TRSM_ONEMKL(float)
+KOKKOSBLAS3_TRSM_ONEMKL(Kokkos::complex<double>)
+KOKKOSBLAS3_TRSM_ONEMKL(Kokkos::complex<float>)
+
+}  // namespace Impl
+}  // namespace KokkosBlas
+#endif  // KOKKOSKERNELS_ENABLE_TPL_MKL && KOKKOS_ENABLE_SYCL
+
 #endif

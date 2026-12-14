@@ -101,6 +101,11 @@ inline cublasSideMode_t side_mode_kk_to_cublas(const char kkMode[]) {
   return side;
 }
 
+/// \brief This function converts KK uplo mode to cuBLAS fill mode
+inline cublasFillMode_t uplo_mode_kk_to_cublas(const char kkUplo[]) {
+  return ((kkUplo[0] == 'L') || (kkUplo[0] == 'l')) ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER;
+}
+
 }  // namespace Impl
 }  // namespace KokkosBlas
 #endif  // KOKKOSKERNELS_ENABLE_TPL_CUBLAS
@@ -210,6 +215,16 @@ inline rocblas_side side_mode_kk_to_rocblas(const char kkSide[]) {
   return side;
 }
 
+/// \brief This function converts KK uplo mode to rocBLAS fill mode
+inline rocblas_fill uplo_mode_kk_to_rocblas(const char kkUplo[]) {
+  return ((kkUplo[0] == 'L') || (kkUplo[0] == 'l')) ? rocblas_fill_lower : rocblas_fill_upper;
+}
+
+/// \brief This function converts KK diag mode to rocBLAS diagonal mode
+inline rocblas_diagonal diag_mode_kk_to_rocblas(const char kkDiag[]) {
+  return ((kkDiag[0] == 'U') || (kkDiag[0] == 'u')) ? rocblas_diagonal_unit : rocblas_diagonal_non_unit;
+}
+
 }  // namespace Impl
 }  // namespace KokkosBlas
 
@@ -243,6 +258,34 @@ template <typename T>
 struct kokkos_to_std_type_map<T, true> {
   using type = std::complex<typename KokkosKernels::ArithTraits<T>::mag_type>;
 };
+
+/// \brief Converts a Kokkos scalar value (possibly Kokkos::complex) to the
+/// scalar type oneMKL expects (std::complex for complex types)
+template <typename T>
+inline typename kokkos_to_std_type_map<T, KokkosKernels::ArithTraits<T>::is_complex>::type kokkos_to_onemkl_scalar(
+    const T& val) {
+  using std_type = typename kokkos_to_std_type_map<T, KokkosKernels::ArithTraits<T>::is_complex>::type;
+  if constexpr (KokkosKernels::ArithTraits<T>::is_complex) {
+    return std_type(val.real(), val.imag());
+  } else {
+    return val;
+  }
+}
+
+/// \brief This function converts KK uplo mode to oneMKL uplo mode
+inline oneapi::mkl::uplo uplo_mode_kk_to_onemkl(const char kkUplo[]) {
+  return ((kkUplo[0] == 'L') || (kkUplo[0] == 'l')) ? oneapi::mkl::uplo::lower : oneapi::mkl::uplo::upper;
+}
+
+/// \brief This function converts KK side mode to oneMKL side mode
+inline oneapi::mkl::side side_mode_kk_to_onemkl(const char kkSide[]) {
+  return ((kkSide[0] == 'L') || (kkSide[0] == 'l')) ? oneapi::mkl::side::left : oneapi::mkl::side::right;
+}
+
+/// \brief This function converts KK diag mode to oneMKL diag mode
+inline oneapi::mkl::diag diag_mode_kk_to_onemkl(const char kkDiag[]) {
+  return ((kkDiag[0] == 'U') || (kkDiag[0] == 'u')) ? oneapi::mkl::diag::unit : oneapi::mkl::diag::nonunit;
+}
 
 }  // namespace Impl
 }  // namespace KokkosBlas

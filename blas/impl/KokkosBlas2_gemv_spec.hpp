@@ -64,6 +64,11 @@ struct GEMV {
     static_assert(static_cast<int>(AViewType::rank) == 2, "AViewType must have rank 2.");
     static_assert(static_cast<int>(XViewType::rank) == 1, "XViewType must have rank 1.");
     static_assert(static_cast<int>(YViewType::rank) == 1, "YViewType must have rank 1.");
+    // KokkosBlas::gemv deliberately routes degenerate A (y = beta*y) here, allow that case.
+    if (A.extent(0) != 0 && A.extent(1) != 0) {
+      Kokkos::abort(
+          "KokkosBlas::gemv: generic fallback implementation called; only TPL-backed specializations are permitted.");
+    }
     Kokkos::Profiling::pushRegion(KOKKOSKERNELS_IMPL_COMPILE_LIBRARY ? "KokkosBlas::gemv[ETI]"
                                                                      : "KokkosBlas::gemv[noETI]");
     using size_type         = typename AViewType::size_type;

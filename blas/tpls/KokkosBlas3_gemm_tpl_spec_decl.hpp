@@ -271,4 +271,71 @@ KOKKOSBLAS3_CGEMM_ROCBLAS(Kokkos::LayoutRight)
 }  // namespace KokkosBlas
 #endif  // KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
 
+// oneMKL
+#if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
+#include <mkl.h>
+#include <oneapi/mkl/blas.hpp>
+#include <KokkosBlas_tpl_spec.hpp>
+
+namespace KokkosBlas {
+namespace Impl {
+
+#define KOKKOSBLAS3_GEMM_ONEMKL(SCALAR, LAYOUT)                                                                         \
+  template <bool ETI_SPEC_AVAIL>                                                                                        \
+  struct GEMM<Kokkos::SYCL, Kokkos::View<const SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, \
+              Kokkos::View<const SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,             \
+              Kokkos::View<SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, true,             \
+              ETI_SPEC_AVAIL> {                                                                                         \
+    using AViewType = Kokkos::View<const SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;    \
+    using BViewType = Kokkos::View<const SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;    \
+    using CViewType = Kokkos::View<SCALAR**, LAYOUT, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;          \
+    using onemkl_scalar = typename kokkos_to_std_type_map<SCALAR, KokkosKernels::ArithTraits<SCALAR>::is_complex>::type; \
+                                                                                                                        \
+    static void gemm(const Kokkos::SYCL& space, const char transA[], const char transB[],                              \
+                     typename AViewType::const_value_type& alpha, const AViewType& A, const BViewType& B,              \
+                     typename CViewType::const_value_type& beta, const CViewType& C) {                                 \
+      Kokkos::Profiling::pushRegion("KokkosBlas::gemm[TPL_ONEMKL," #SCALAR "]");                                        \
+                                                                                                                        \
+      const bool row_major = std::is_same<Kokkos::LayoutRight, LAYOUT>::value;                                          \
+      const bool A_t       = (transA[0] != 'N') && (transA[0] != 'n');                                                  \
+      const std::int64_t M = C.extent(0);                                                                               \
+      const std::int64_t N = C.extent(1);                                                                               \
+      const std::int64_t K = A.extent(A_t ? 0 : 1);                                                                     \
+                                                                                                                        \
+      const std::int64_t AST = row_major ? A.stride(0) : A.stride(1), LDA = (AST == 0) ? 1 : AST;                       \
+      const std::int64_t BST = row_major ? B.stride(0) : B.stride(1), LDB = (BST == 0) ? 1 : BST;                       \
+      const std::int64_t CST = row_major ? C.stride(0) : C.stride(1), LDC = (CST == 0) ? 1 : CST;                       \
+                                                                                                                        \
+      const oneapi::mkl::transpose trans_a = mode_kk_to_onemkl(transA[0]);                                              \
+      const oneapi::mkl::transpose trans_b = mode_kk_to_onemkl(transB[0]);                                              \
+                                                                                                                        \
+      const onemkl_scalar* a = reinterpret_cast<const onemkl_scalar*>(A.data());                                        \
+      const onemkl_scalar* b = reinterpret_cast<const onemkl_scalar*>(B.data());                                        \
+      onemkl_scalar* c       = reinterpret_cast<onemkl_scalar*>(C.data());                                              \
+      if (row_major) {                                                                                                  \
+        oneapi::mkl::blas::row_major::gemm(space.sycl_queue(), trans_a, trans_b, M, N, K,                               \
+                                           kokkos_to_onemkl_scalar(alpha), a, LDA, b, LDB,                              \
+                                           kokkos_to_onemkl_scalar(beta), c, LDC);                                      \
+      } else {                                                                                                          \
+        oneapi::mkl::blas::column_major::gemm(space.sycl_queue(), trans_a, trans_b, M, N, K,                            \
+                                              kokkos_to_onemkl_scalar(alpha), a, LDA, b, LDB,                           \
+                                              kokkos_to_onemkl_scalar(beta), c, LDC);                                   \
+      }                                                                                                                 \
+      Kokkos::Profiling::popRegion();                                                                                   \
+    }                                                                                                                   \
+  };
+
+KOKKOSBLAS3_GEMM_ONEMKL(double, Kokkos::LayoutLeft)
+KOKKOSBLAS3_GEMM_ONEMKL(double, Kokkos::LayoutRight)
+KOKKOSBLAS3_GEMM_ONEMKL(float, Kokkos::LayoutLeft)
+KOKKOSBLAS3_GEMM_ONEMKL(float, Kokkos::LayoutRight)
+KOKKOSBLAS3_GEMM_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutLeft)
+KOKKOSBLAS3_GEMM_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutRight)
+KOKKOSBLAS3_GEMM_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutLeft)
+KOKKOSBLAS3_GEMM_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutRight)
+
+}  // namespace Impl
+}  // namespace KokkosBlas
+#endif  // KOKKOSKERNELS_ENABLE_TPL_MKL && KOKKOS_ENABLE_SYCL
+
 #endif
